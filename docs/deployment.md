@@ -78,6 +78,7 @@ interna do Docker.
    - **Environment**: `Production`
    - `DATABASE_URL` com a URL **pooled** do Neon:
      `neon connection-string production --database-name sei_monitor --role-name sei_monitor_owner --pooled`
+     (ou rode `npm run render:env` e copie de `.render.env.local`)
    - `Seguranca__ApiKey` como secret (mínimo de 32 caracteres; o Render pode gerar)
    - `AllowedHosts` com o domínio `.onrender.com` atribuído (ou `*`)
 4. O container respeita a variável `PORT` injetada pelo Render; localmente usa `8080`.

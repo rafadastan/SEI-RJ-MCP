@@ -8,3 +8,4 @@ data/
 .neon
 node_modules/
 .env.local
+.render.env*
