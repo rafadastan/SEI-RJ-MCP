@@ -93,8 +93,8 @@ com `SegurancaRede.EnderecoPublicoPermitido` antes de conectar. São bloqueados:
 
 | Limite | Padrão | Configuração |
 | --- | --- | --- |
-| Timeout total da requisição | 30 s | `SeiMonitor:Http:TimeoutSeconds` (5–120) |
-| Timeout de conexão | 10 s | `SeiMonitor:Http:ConnectTimeoutSeconds` (3–60) |
+| Timeout total da requisição | 90 s | `SeiMonitor:Http:TimeoutSeconds` (5–120) |
+| Timeout de conexão | 20 s | `SeiMonitor:Http:ConnectTimeoutSeconds` (3–60) |
 | Tamanho máximo do HTML | 5 MB | `SeiMonitor:Http:MaxResponseBytes` (64 KB–20 MB) |
 | Redirecionamentos | 5 | `SeiMonitor:Http:MaxRedirects` (0–10) |
 | Corpo de requisição no host | 1 MB | `Kestrel:Limits:MaxRequestBodySize` |

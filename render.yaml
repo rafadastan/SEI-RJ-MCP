@@ -17,3 +17,9 @@ services:
         generateValue: true
       - key: AllowedHosts
         value: "*"
+      # Tempo máximo por requisição ao SEI-RJ (5–120 s). O padrão do app já é 90 s;
+      # declarado aqui para facilitar ajuste pelo painel.
+      - key: SeiMonitor__Http__TimeoutSeconds
+        value: "90"
+      - key: SeiMonitor__Http__ConnectTimeoutSeconds
+        value: "20"

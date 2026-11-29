@@ -30,17 +30,25 @@ $apiKey = [Convert]::ToBase64String($bytes)
 
 $conteudo = @(
     '# Cole estes valores em Render > Environment. Não versione este arquivo.',
+    'ASPNETCORE_ENVIRONMENT=Production',
     "DATABASE_URL=$($url.Trim())",
     "Seguranca__ApiKey=$apiKey",
-    'AllowedHosts=*'
+    'AllowedHosts=*',
+    'SeiMonitor__IntervalMinutes=30',
+    'SeiMonitor__Http__TimeoutSeconds=90',
+    'SeiMonitor__Http__ConnectTimeoutSeconds=20'
 )
 
 Set-Content -Path $OutFile -Value $conteudo -Encoding UTF8
 
 Write-Host "Arquivo gerado: $OutFile" -ForegroundColor Green
 Write-Host 'Variáveis para copiar no Render:' -ForegroundColor Cyan
-Write-Host '  DATABASE_URL        (URL pooled do Neon, banco sei_monitor)'
-Write-Host '  Seguranca__ApiKey   (gerada agora, 64 caracteres)'
-Write-Host '  AllowedHosts        (*)'
+Write-Host '  ASPNETCORE_ENVIRONMENT     Production'
+Write-Host '  DATABASE_URL               URL pooled do Neon (banco sei_monitor, role sei_monitor_owner)'
+Write-Host '  Seguranca__ApiKey          gerada agora, 64 caracteres'
+Write-Host '  AllowedHosts               *'
+Write-Host '  SeiMonitor__IntervalMinutes 30'
+Write-Host '  SeiMonitor__Http__TimeoutSeconds 90'
+Write-Host '  SeiMonitor__Http__ConnectTimeoutSeconds 20'
 Write-Host ''
-Write-Host 'Remova do Render: POSTGRES_*, APP_PORT, SEGURANCA_API_KEY e ALLOWED_HOSTS.' -ForegroundColor Yellow
+Write-Host 'Remova do Render: POSTGRES_*, APP_PORT, SEGURANCA_API_KEY, ALLOWED_HOSTS e SEI_MONITOR_INTERVAL_MINUTES.' -ForegroundColor Yellow

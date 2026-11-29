@@ -86,7 +86,11 @@ public static class SegurancaRede
             }
         }
 
-        return enderecos;
+        // IPv4 primeiro: em redes onde o IPv6 de saída é quebrado (comum em
+        // containers), tentar IPv6 antes apenas consome o ConnectTimeout.
+        return enderecos
+            .OrderBy(endereco => endereco.AddressFamily == AddressFamily.InterNetwork ? 0 : 1)
+            .ToArray();
     }
 
     private static bool Ipv6PublicoPermitido(IPAddress endereco)

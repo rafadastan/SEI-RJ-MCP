@@ -68,77 +68,18 @@ public sealed class SeiPageLoader : ISeiPageLoader, IDisposable
                 "O link informado não pertence à consulta pública oficial do SEI-RJ.");
         }
 
+        // Timeout total da operação, incluindo leitura do corpo, redirecionamentos
+        // e novas tentativas. O HttpClient.Timeout sozinho cobre apenas o
+        // recebimento dos headers quando se usa ResponseHeadersRead.
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeoutCts.CancelAfter(_options.Timeout);
+        var requestToken = timeoutCts.Token;
+
+        var relogio = System.Diagnostics.Stopwatch.StartNew();
+
         try
         {
-            // Timeout total da operação, incluindo leitura do corpo. O
-            // HttpClient.Timeout sozinho cobre apenas o recebimento dos headers
-            // quando se usa ResponseHeadersRead.
-            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeoutCts.CancelAfter(_options.Timeout);
-            var requestToken = timeoutCts.Token;
-
-            var currentUri = uri;
-
-            for (var redirectCount = 0; ; redirectCount++)
-            {
-                using var response = await _http.GetAsync(
-                    currentUri,
-                    HttpCompletionOption.ResponseHeadersRead,
-                    requestToken);
-
-                if ((int)response.StatusCode is >= 300 and <= 399)
-                {
-                    var location = response.Headers.Location;
-
-                    if (location is null || redirectCount >= _options.LimiteRedirecionamentos)
-                    {
-                        return PaginaCarregada.Erro(
-                            Domain.FalhaConsultaTipo.FalhaHttp,
-                            "Muitos redirecionamentos ou redirecionamento inválido ao consultar o SEI-RJ.");
-                    }
-
-                    var nextUri = location.IsAbsoluteUri ? location : new Uri(currentUri, location);
-
-                    // Revalida host, esquema, porta e caminho antes de seguir.
-                    if (!SeiLink.TryParse(nextUri.ToString(), out _, out _))
-                    {
-                        _logger.LogWarning(
-                            "Redirecionamento bloqueado por política de segurança (destino fora do SEI-RJ).");
-                        return PaginaCarregada.Erro(
-                            Domain.FalhaConsultaTipo.FalhaHttp,
-                            "Redirecionamento bloqueado por política de segurança.");
-                    }
-
-                    currentUri = nextUri;
-                    continue;
-                }
-
-                if (!response.IsSuccessStatusCode)
-                {
-                    return PaginaCarregada.Erro(
-                        Domain.FalhaConsultaTipo.FalhaHttp,
-                        "O SEI-RJ não retornou uma resposta de sucesso.",
-                        (int)response.StatusCode);
-                }
-
-                if (response.Content.Headers.ContentLength is { } tamanho
-                    && tamanho > _options.LimiteBytes)
-                {
-                    _logger.LogWarning(
-                        "Resposta do SEI-RJ acima do limite configurado ({Tamanho} bytes).", tamanho);
-                    return PaginaCarregada.Erro(
-                        Domain.FalhaConsultaTipo.FalhaHttp,
-                        "A resposta do SEI-RJ excedeu o tamanho máximo permitido.");
-                }
-
-                var html = await ReadHtmlAsync(response, requestToken);
-
-                return string.IsNullOrWhiteSpace(html)
-                    ? PaginaCarregada.Erro(
-                        Domain.FalhaConsultaTipo.PaginaVazia,
-                        "O SEI-RJ retornou uma página vazia.")
-                    : PaginaCarregada.Ok(html);
-            }
+            return await ExecutarComTentativasAsync(uri, requestToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -147,7 +88,11 @@ public sealed class SeiPageLoader : ISeiPageLoader, IDisposable
         }
         catch (OperationCanceledException)
         {
-            _logger.LogWarning("Timeout ao consultar o SEI-RJ.");
+            _logger.LogWarning(
+                "Timeout ao consultar o SEI-RJ ({Host}) após {Duracao} ms; limite de {Limite} s.",
+                uri.Host,
+                relogio.ElapsedMilliseconds,
+                (int)_options.Timeout.TotalSeconds);
             return PaginaCarregada.Erro(
                 Domain.FalhaConsultaTipo.FalhaHttp,
                 "A consulta ao SEI-RJ excedeu o tempo limite.");
@@ -161,7 +106,7 @@ public sealed class SeiPageLoader : ISeiPageLoader, IDisposable
         catch (HttpRequestException excecao)
         {
             // Detalhes ficam apenas no log do servidor; o cliente recebe mensagem genérica.
-            _logger.LogWarning(excecao, "Falha de rede ao consultar o SEI-RJ.");
+            _logger.LogWarning(excecao, "Falha de rede ao consultar o SEI-RJ ({Host}).", uri.Host);
             return PaginaCarregada.Erro(
                 Domain.FalhaConsultaTipo.FalhaHttp,
                 "Não foi possível conectar ao SEI-RJ no momento.");
@@ -174,6 +119,120 @@ public sealed class SeiPageLoader : ISeiPageLoader, IDisposable
                 "Falha ao ler a resposta do SEI-RJ.");
         }
     }
+
+    /// <summary>
+    /// Repete a requisição em falhas transitórias (rede e 502/503/504) dentro do
+    /// mesmo orçamento de tempo. Timeout total ou cancelamento do chamador não
+    /// são repetidos.
+    /// </summary>
+    private async Task<PaginaCarregada> ExecutarComTentativasAsync(
+        Uri uri,
+        CancellationToken requestToken)
+    {
+        var tentativas = _options.Tentativas;
+
+        for (var tentativa = 1; ; tentativa++)
+        {
+            try
+            {
+                var pagina = await ExecutarTentativaAsync(uri, requestToken);
+
+                if (tentativa >= tentativas || !DeveRepetir(pagina))
+                    return pagina;
+
+                _logger.LogWarning(
+                    "SEI-RJ respondeu {Status} na tentativa {Tentativa}/{Total}; repetindo.",
+                    pagina.Falha?.StatusHttp,
+                    tentativa,
+                    tentativas);
+            }
+            catch (Exception excecao) when (
+                tentativa < tentativas
+                && !requestToken.IsCancellationRequested
+                && excecao is HttpRequestException or IOException)
+            {
+                _logger.LogWarning(
+                    excecao,
+                    "Falha transitória ao consultar o SEI-RJ ({Host}) na tentativa {Tentativa}/{Total}; repetindo.",
+                    uri.Host,
+                    tentativa,
+                    tentativas);
+            }
+
+            await Task.Delay(_options.EsperaEntreTentativas, requestToken);
+        }
+    }
+
+    private async Task<PaginaCarregada> ExecutarTentativaAsync(
+        Uri uri,
+        CancellationToken requestToken)
+    {
+        var currentUri = uri;
+
+        for (var redirectCount = 0; ; redirectCount++)
+        {
+            using var response = await _http.GetAsync(
+                currentUri,
+                HttpCompletionOption.ResponseHeadersRead,
+                requestToken);
+
+            if ((int)response.StatusCode is >= 300 and <= 399)
+            {
+                var location = response.Headers.Location;
+
+                if (location is null || redirectCount >= _options.LimiteRedirecionamentos)
+                {
+                    return PaginaCarregada.Erro(
+                        Domain.FalhaConsultaTipo.FalhaHttp,
+                        "Muitos redirecionamentos ou redirecionamento inválido ao consultar o SEI-RJ.");
+                }
+
+                var nextUri = location.IsAbsoluteUri ? location : new Uri(currentUri, location);
+
+                // Revalida host, esquema, porta e caminho antes de seguir.
+                if (!SeiLink.TryParse(nextUri.ToString(), out _, out _))
+                {
+                    _logger.LogWarning(
+                        "Redirecionamento bloqueado por política de segurança (destino fora do SEI-RJ).");
+                    return PaginaCarregada.Erro(
+                        Domain.FalhaConsultaTipo.FalhaHttp,
+                        "Redirecionamento bloqueado por política de segurança.");
+                }
+
+                currentUri = nextUri;
+                continue;
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                return PaginaCarregada.Erro(
+                    Domain.FalhaConsultaTipo.FalhaHttp,
+                    "O SEI-RJ não retornou uma resposta de sucesso.",
+                    (int)response.StatusCode);
+            }
+
+            if (response.Content.Headers.ContentLength is { } tamanho
+                && tamanho > _options.LimiteBytes)
+            {
+                _logger.LogWarning(
+                    "Resposta do SEI-RJ acima do limite configurado ({Tamanho} bytes).", tamanho);
+                return PaginaCarregada.Erro(
+                    Domain.FalhaConsultaTipo.FalhaHttp,
+                    "A resposta do SEI-RJ excedeu o tamanho máximo permitido.");
+            }
+
+            var html = await ReadHtmlAsync(response, requestToken);
+
+            return string.IsNullOrWhiteSpace(html)
+                ? PaginaCarregada.Erro(
+                    Domain.FalhaConsultaTipo.PaginaVazia,
+                    "O SEI-RJ retornou uma página vazia.")
+                : PaginaCarregada.Ok(html);
+        }
+    }
+
+    private static bool DeveRepetir(PaginaCarregada pagina) =>
+        pagina.Falha?.StatusHttp is 502 or 503 or 504;
 
     private static SocketsHttpHandler CriarHandlerSeguro(SeiHttpOptions options) =>
         new()

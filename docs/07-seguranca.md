@@ -79,8 +79,8 @@ Proxy automático é desabilitado (`UseProxy = false`), evitando que um proxy do
 
 | Limite | Padrão | Configuração | Faixa |
 |---|---|---|---|
-| Timeout total da requisição ao SEI | 30 s | `SeiMonitor:Http:TimeoutSeconds` | 5–120 s |
-| Timeout de conexão TCP | 10 s | `SeiMonitor:Http:ConnectTimeoutSeconds` | 3–60 s |
+| Timeout total da requisição ao SEI | 90 s | `SeiMonitor:Http:TimeoutSeconds` | 5–120 s |
+| Timeout de conexão TCP | 20 s | `SeiMonitor:Http:ConnectTimeoutSeconds` | 3–60 s |
 | Tamanho máximo do HTML | 5 MB | `SeiMonitor:Http:MaxResponseBytes` | 64 KB–20 MB |
 | Redirecionamentos | 5 | `SeiMonitor:Http:MaxRedirects` | 0–10 |
 | Corpo de requisição no host | 1 MB | `Kestrel:Limits:MaxRequestBodySize` | — |
