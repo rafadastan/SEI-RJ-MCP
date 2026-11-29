@@ -183,7 +183,9 @@ Todas as chaves podem ser definidas por variável de ambiente com `__` como sepa
 | `SeiMonitor:DelayBetweenProcessesSeconds` | `2` | Pausa entre processos no mesmo ciclo. |
 | `SeiMonitor:CycleTimeoutSeconds` | `1800` | Tempo máximo de um ciclo. |
 | `SeiMonitor:StartupDelaySeconds` | `10` | Espera antes do primeiro ciclo. |
-| `SeiMonitor:Http:TimeoutSeconds` | `30` | Timeout total da requisição ao SEI. |
+| `SeiMonitor:Http:TimeoutSeconds` | `90` | Timeout total da requisição ao SEI (5–120). |
+| `SeiMonitor:Http:ConnectTimeoutSeconds` | `20` | Timeout de conexão TCP (3–60). |
+| `SeiMonitor:Http:MaxAttempts` | `2` | Tentativas em falhas transitórias (1–3). |
 | `SeiMonitor:Http:MaxResponseBytes` | `5242880` | Tamanho máximo do HTML aceito. |
 | `Database:CommandTimeoutSeconds` | `30` | Timeout de comandos SQL (5–120). |
 | `AllowedHosts` | `*` | Em produção, defina o domínio real. |

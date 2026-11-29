@@ -137,11 +137,23 @@ isso, as consultas falham de forma isolada e o restante do monitoramento continu
 
 ### Timeouts frequentes ao SEI
 
-1. Verifique conectividade e latência até `sei.rj.gov.br`.
-2. Aumente `SeiMonitor:Http:TimeoutSeconds` (até 120) e `CycleTimeoutSeconds`.
-3. Reduza a frequência (`IntervalMinutes`) para aliviar a carga.
-4. Se o SEI estiver instável, o comportamento esperado é falha isolada por processo,
+1. Verifique conectividade e latência até `sei.rj.gov.br` (o host `www.sei.rj.gov.br`
+   pode responder 503 mesmo quando o domínio base está no ar).
+2. Aumente o timeout por variável de ambiente, sem recompilar:
+
+   ```text
+   SeiMonitor__Http__TimeoutSeconds=120
+   SeiMonitor__Http__ConnectTimeoutSeconds=30
+   ```
+
+   (limites: 5–120 s e 3–60 s). O padrão atual é 90 s / 20 s, com 2 tentativas
+   automáticas para 502/503/504 e falhas de rede.
+3. Aumente `SeiMonitor:CycleTimeoutSeconds` se o ciclo tiver muitos processos.
+4. Reduza a frequência (`IntervalMinutes`) para aliviar a carga.
+5. Se o SEI estiver instável, o comportamento esperado é falha isolada por processo,
    com recuperação no ciclo seguinte.
+6. Em containers/nuvem, confirme que a saída IPv4 está liberada; o app tenta IPv4
+   antes de IPv6 justamente para evitar travas de conexão.
 
 ### Aplicação não inicia
 

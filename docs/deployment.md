@@ -25,6 +25,9 @@ recurso pago é criado automaticamente.
 | `SeiMonitor__IntervalMinutes` | `30` | Não |
 | `SeiMonitor__StartupDelaySeconds` | `15` | Não |
 | `SeiMonitor__CycleTimeoutSeconds` | `1800` | Não |
+| `SeiMonitor__Http__TimeoutSeconds` | `90` | Não (5–120) |
+| `SeiMonitor__Http__ConnectTimeoutSeconds` | `20` | Não (3–60) |
+| `SeiMonitor__Http__MaxAttempts` | `2` | Não (1–3) |
 | `Database__CommandTimeoutSeconds` | `30` | Não |
 
 Em redes gerenciadas, use `SSL Mode=Require` (ou `VerifyFull` com CA) na connection

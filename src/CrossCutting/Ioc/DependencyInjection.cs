@@ -39,10 +39,10 @@ public static class DependencyInjection
         {
             throw new InvalidOperationException(
                 "Connection string 'ConnectionStrings:SeiMonitor' não foi configurada. " +
-                "Defina a variável de ambiente ConnectionStrings__SeiMonitor " +
+                "Defina ConnectionStrings__SeiMonitor " +
                 "(ex: Host=...;Port=5432;Database=sei_monitor;Username=...;Password=...;SSL Mode=Require) " +
-                "ou DATABASE_URL com a URL do Neon (postgresql://...), " +
-                "informe a senha em SEI_DB_PASSWORD/PGPASSWORD ou aponte PGPASSFILE para o pgpass.conf.");
+                "ou DATABASE_URL com a URL do Neon (postgresql://usuario:senha@host/banco?sslmode=require). " +
+                "Diagnóstico: " + DescreverConfiguracaoDeBanco(configuration) + ".");
         }
 
         var comandoSegundos = configuration.GetValue("Database:CommandTimeoutSeconds", 30);
@@ -80,6 +80,36 @@ public static class DependencyInjection
         services.AddScoped<SeiMonitoramentoService>();
 
         return services;
+    }
+
+    /// <summary>
+    /// Descreve, sem expor segredos, quais variáveis de banco chegaram ao processo.
+    /// Ajuda a diagnosticar deploys (ex.: Render) em que a conexão não foi definida.
+    /// </summary>
+    private static string DescreverConfiguracaoDeBanco(IConfiguration configuration)
+    {
+        var dbUrl = configuration["DATABASE_URL"];
+        var conn = configuration.GetConnectionString("SeiMonitor");
+
+        var nomes = Environment.GetEnvironmentVariables().Keys
+            .Cast<string>()
+            .Where(nome => nome.StartsWith("DATABASE", StringComparison.OrdinalIgnoreCase)
+                        || nome.StartsWith("ConnectionStrings", StringComparison.OrdinalIgnoreCase)
+                        || nome.StartsWith("POSTGRES", StringComparison.OrdinalIgnoreCase)
+                        || nome.StartsWith("SEI_DB", StringComparison.OrdinalIgnoreCase)
+                        || nome.StartsWith("PG", StringComparison.Ordinal))
+            .OrderBy(nome => nome, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        var url = string.IsNullOrWhiteSpace(dbUrl)
+            ? "ausente"
+            : NeonDatabaseUrl.ParaConnectionString(dbUrl) is null
+                ? $"presente ({dbUrl.Length} caracteres, não é uma URL postgresql:// válida)"
+                : $"presente ({dbUrl.Length} caracteres)";
+        var cs = string.IsNullOrWhiteSpace(conn) ? "ausente" : $"presente ({conn.Length} caracteres)";
+        var lista = nomes.Length == 0 ? "nenhuma" : string.Join(", ", nomes);
+
+        return $"DATABASE_URL={url}; ConnectionStrings__SeiMonitor={cs}; variáveis de banco={lista}";
     }
 
     /// <summary>
