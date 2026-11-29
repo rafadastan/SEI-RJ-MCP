@@ -16,16 +16,16 @@ public sealed class SeiRjMonitorDbContextFactory
 
     public SeiRjMonitorDbContext CreateDbContext(string[] args)
     {
-        var connectionString =
-            Environment.GetEnvironmentVariable("ConnectionStrings__SeiMonitor");
+        var connectionString = NeonDatabaseUrl.Normalizar(
+            Environment.GetEnvironmentVariable("ConnectionStrings__SeiMonitor"));
 
         // Migrations usam a conexão direta (sem pooler) quando disponível.
         if (string.IsNullOrWhiteSpace(connectionString))
-            connectionString = NeonDatabaseUrl.ParaConnectionString(
+            connectionString = NeonDatabaseUrl.Normalizar(
                 Environment.GetEnvironmentVariable("DATABASE_URL_UNPOOLED"));
 
         if (string.IsNullOrWhiteSpace(connectionString))
-            connectionString = NeonDatabaseUrl.ParaConnectionString(
+            connectionString = NeonDatabaseUrl.Normalizar(
                 Environment.GetEnvironmentVariable("DATABASE_URL"));
 
         if (string.IsNullOrWhiteSpace(connectionString))

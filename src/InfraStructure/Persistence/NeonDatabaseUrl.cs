@@ -11,6 +11,23 @@ namespace SeiRjMonitor.Infrastructure.Persistence;
 public static class NeonDatabaseUrl
 {
     /// <summary>
+    /// Aceita tanto uma URL PostgreSQL (<c>postgresql://...</c>) quanto uma
+    /// connection string já no formato do Npgsql e devolve sempre o formato do
+    /// Npgsql. Valores nulos ou vazios continuam nulos.
+    /// </summary>
+    public static string? Normalizar(string? valor)
+    {
+        if (string.IsNullOrWhiteSpace(valor))
+            return null;
+
+        return EhUrlPostgres(valor) ? ParaConnectionString(valor) : valor.Trim();
+    }
+
+    private static bool EhUrlPostgres(string valor) =>
+        valor.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase)
+        || valor.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
     /// Devolve a connection string do Npgsql ou <c>null</c> quando o valor
     /// não é uma URL PostgreSQL válida.
     /// </summary>
