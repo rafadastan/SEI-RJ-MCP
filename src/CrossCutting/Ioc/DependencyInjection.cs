@@ -25,12 +25,13 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString("SeiMonitor");
+        var connectionString = NeonDatabaseUrl.Normalizar(
+            configuration.GetConnectionString("SeiMonitor"));
 
         // Neon (e outros provedores gerenciados) entrega a conexão como URL
         // postgresql://; converte para o formato do Npgsql.
         if (string.IsNullOrWhiteSpace(connectionString))
-            connectionString = NeonDatabaseUrl.ParaConnectionString(configuration["DATABASE_URL"]);
+            connectionString = NeonDatabaseUrl.Normalizar(configuration["DATABASE_URL"]);
 
         if (string.IsNullOrWhiteSpace(connectionString))
             connectionString = MontarConnectionStringPorVariaveis(configuration);
